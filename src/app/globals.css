@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* Paleta: giz de ginásio + cores dos discos olímpicos (25 kg vermelho, 20 kg azul, 15 kg amarelo, 10 kg verde). */
+@theme inline {
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+
+  --color-chalk: #f2f3ef;
+  --color-ink: #1c1f1d;
+  --color-muted: #6b716c;
+  --color-line: #e3e5df;
+  --color-sheet: #ffffff;
+
+  --color-protein: #d8323c;
+  --color-carbs: #eaa800;
+  --color-fat: #2459d6;
+  --color-ok: #2e9a5b;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Números condensados e pesados, como a gravação nos discos. */
+.num {
+  font-stretch: 72%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-fat);
+  outline-offset: 2px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+@keyframes scan {
+  from { top: 4%; }
+  to { top: 96%; }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.sheet-up { animation: sheet-up 320ms cubic-bezier(.2,.8,.2,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
