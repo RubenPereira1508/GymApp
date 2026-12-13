@@ -15,23 +15,40 @@ function monthBounds(year: number, month: number) {
   return { from: `${year}-${pad(month + 1)}-01`, to: `${year}-${pad(month + 1)}-${pad(last)}`, last };
 }
 
-/** Diz se o dia cumpriu as metas da fase e, se não, porquê. */
-function judgeDay(t: Macros, g: Macros, phase: Phase): { ok: boolean; reasons: string[] } {
+type DayStatus = "ok" | "warn" | "bad";
+
+/**
+ * Avalia o dia conforme a fase.
+ * - Cut: comer menos é bom (verde). Vermelho só se passar a meta. Défice exagerado ou proteína em falta = amarelo.
+ * - Bulk: o inverso. Vermelho se ficar abaixo do excedente; excedente exagerado ou proteína em falta = amarelo.
+ * - Manter: verde perto da manutenção, amarelo um pouco fora, vermelho muito fora.
+ */
+function judgeDay(t: Macros, g: Macros, phase: Phase): { status: DayStatus; ok: boolean; reasons: string[] } {
   const k = t.kcal / g.kcal;
-  const reasons: string[] = [];
   const diff = r0(Math.abs(t.kcal - g.kcal));
+  const bad: string[] = [];
+  const warn: string[] = [];
   if (phase === "cut") {
-    if (k > 1.05) reasons.push(`${diff} kcal acima da meta do cut`);
-    else if (k < 0.75) reasons.push(`${diff} kcal abaixo: défice demasiado grande`);
+    if (k > 1.05) bad.push(`passaste ${diff} kcal da meta do cut`);
+    else if (k < 0.6) warn.push(`ficaste ${diff} kcal abaixo, um défice tão grande pode custar músculo`);
   } else if (phase === "bulk") {
-    if (k < 0.95) reasons.push(`${diff} kcal abaixo do excedente do bulk`);
-    else if (k > 1.12) reasons.push(`${diff} kcal acima: excedente demasiado grande`);
+    if (k < 0.95) bad.push(`ficaste ${diff} kcal abaixo do excedente do bulk`);
+    else if (k > 1.15) warn.push(`excedente de ${diff} kcal, mais do que o preciso para ganhar massa`);
+  } else if (Math.abs(k - 1) > 0.15) {
+    bad.push(`${diff} kcal ${k > 1 ? "acima" : "abaixo"} da manutenção`);
   } else if (Math.abs(k - 1) > 0.08) {
-    reasons.push(`${diff} kcal ${k > 1 ? "acima" : "abaixo"} da manutenção`);
+    warn.push(`${diff} kcal ${k > 1 ? "acima" : "abaixo"} da manutenção`);
   }
-  if (t.protein < g.protein * 0.9) reasons.push(`faltaram ${r0(g.protein - t.protein)} g de proteína`);
-  return { ok: reasons.length === 0, reasons };
+  if (t.protein < g.protein * 0.9) warn.push(`faltaram ${r0(g.protein - t.protein)} g de proteína`);
+  const status: DayStatus = bad.length ? "bad" : warn.length ? "warn" : "ok";
+  return { status, ok: status === "ok", reasons: [...bad, ...warn] };
 }
+
+const STATUS_STYLE: Record<DayStatus, { cell: string; badge: string; label: string }> = {
+  ok: { cell: "bg-ok text-white", badge: "bg-ok text-white", label: "Meta cumprida" },
+  warn: { cell: "bg-carbs text-ink", badge: "bg-carbs text-ink", label: "Quase" },
+  bad: { cell: "bg-protein text-white", badge: "bg-protein text-white", label: "Fora da meta" },
+};
 
 function WeightChart({ points }: { points: { date: string; kg: number }[] }) {
   const w = 320, h = 140, padL = 34, padR = 8, padT = 10, padB = 22;
@@ -174,20 +191,21 @@ export default function Month() {
             const isToday = c === today;
             // Hoje ainda está a decorrer: só fica verde quando já cumpriu
             const cls = d
-              ? d.ok ? "bg-ok text-white" : isToday ? "bg-sheet text-ink border-2 border-dashed border-line" : "bg-protein text-white"
+              ? d.ok || !isToday ? STATUS_STYLE[d.status].cell : "bg-sheet text-ink border-2 border-dashed border-line"
               : c > today ? "text-muted/40" : "bg-chalk text-muted";
             const isSel = selected === c;
             return (
               <button key={c} disabled={!d} onClick={() => setSelected(isSel ? null : c)}
-                aria-label={d ? `${fmtDate(c)}: ${d.ok ? "meta cumprida" : isToday ? "em curso" : "fora da meta"}` : fmtDate(c)}
+                aria-label={d ? `${fmtDate(c)}: ${d.ok || !isToday ? STATUS_STYLE[d.status].label.toLowerCase() : "em curso"}` : fmtDate(c)}
                 className={`grid aspect-square place-items-center rounded-xl text-sm font-semibold transition ${cls} ${isToday || isSel ? "ring-2 ring-ink ring-offset-2 ring-offset-sheet" : ""}`}>
                 {Number(c.slice(8))}
               </button>
             );
           })}
         </div>
-        <div className="mt-4 flex gap-4 text-xs text-muted">
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded bg-ok" />Na meta</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded bg-carbs" />Quase</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded bg-protein" />Fora da meta</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded bg-chalk ring-1 ring-line" />Sem registo</span>
         </div>
@@ -197,8 +215,8 @@ export default function Month() {
             <div className="sheet-up mt-4 rounded-2xl bg-chalk p-4">
               <div className="flex items-center justify-between">
                 <p className="font-semibold">{cap(fmtDate(d.date, { weekday: "long", day: "numeric", month: "long" }))}</p>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold text-white ${d.ok ? "bg-ok" : selected === today ? "bg-muted" : "bg-protein"}`}>
-                  {d.ok ? "Meta cumprida" : selected === today ? "Em curso" : "Fora da meta"}
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${!d.ok && selected === today ? "bg-muted text-white" : STATUS_STYLE[d.status].badge}`}>
+                  {!d.ok && selected === today ? "Em curso" : STATUS_STYLE[d.status].label}
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3">

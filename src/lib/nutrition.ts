@@ -109,8 +109,7 @@ export function analyzeDay(total: Macros, goal: Macros, phase: Phase): string[] 
 
   if (phase === "cut") {
     if (kcalPct > 1.05) out.push(`Passaste ${Math.round(total.kcal - goal.kcal)} kcal da meta do cut.`);
-    else if (kcalPct >= 0.85) out.push("Calorias dentro do défice planeado. Bom trabalho.");
-    else out.push(`Faltam ${Math.round(goal.kcal - total.kcal)} kcal para a meta do dia.`);
+    else out.push(`Dentro do cut: ainda tens ${Math.round(goal.kcal - total.kcal)} kcal disponíveis, não é obrigatório usá-las.`);
   } else if (phase === "bulk") {
     if (kcalPct < 0.95) out.push(`Faltam ${Math.round(goal.kcal - total.kcal)} kcal para o excedente do bulk.`);
     else if (kcalPct <= 1.1) out.push("Excedente calórico no ponto certo.");
